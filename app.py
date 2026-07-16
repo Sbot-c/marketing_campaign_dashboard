@@ -24,16 +24,26 @@ def load_data():
     # Data Cleaning
     df['Income'] = df['Income'].fillna(df['Income'].median())
     df.drop(['Z_CostContact', 'Z_Revenue'], axis=1, inplace=True, errors='ignore')
-    if df['Response'].dtype == 'object':
-        df['Response'] = df['Response'].map({'Yes': 1, 'No': 0, 1: 1, 0: 0})
         
     # Feature Engineering
     df['Total_Spent'] = df[['MntWines', 'MntFruits', 'MntMeatProducts', 
                             'MntFishProducts', 'MntSweetProducts', 'MntGoldProds']].sum(axis=1)
     df['Total_Children'] = df['Kidhome'] + df['Teenhome']
     df['Total_Purchases'] = df[['NumWebPurchases', 'NumCatalogPurchases', 'NumStorePurchases']].sum(axis=1)
-    df['Total_Campaigns_Accepted'] = df[['AcceptedCmp1', 'AcceptedCmp2', 'AcceptedCmp3', 
-                                         'AcceptedCmp4', 'AcceptedCmp5', 'Response']].sum(axis=1)
+    
+    # --- FIXED CAMPAIGN SUMMING BLOCK ---
+    camp_cols = ['AcceptedCmp1', 'AcceptedCmp2', 'AcceptedCmp3', 'AcceptedCmp4', 'AcceptedCmp5', 'Response']
+    
+    for col in camp_cols:
+        if col in df.columns:
+            if df[col].dtype == 'object':
+                df[col] = df[col].astype(str).str.strip().str.lower().map(
+                    {'yes': 1, 'no': 0, '1': 1, '0': 0, '1.0': 1, '0.0': 0}
+                )
+            df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
+            
+    df['Total_Campaigns_Accepted'] = df[camp_cols].sum(axis=1)
+    # ------------------------------------
     
     df['Dt_Customer'] = pd.to_datetime(df['Dt_Customer'])
     max_year = df['Dt_Customer'].dt.year.max()
